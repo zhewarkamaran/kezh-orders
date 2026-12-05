@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function hasRoles() { return exists(/databases/$(database)/documents/access/roles); }
+    function rolesDoc() { return get(/databases/$(database)/documents/access/roles).data; }
+    function isOwner() { return signedIn() && hasRoles() && rolesDoc().owner == request.auth.uid; }
+    function role() { return !signedIn() || !hasRoles() ? 'none' : (rolesDoc().owner == request.auth.uid ? 'manager' : rolesDoc().r.get(request.auth.uid, 'none')); }
+    function member() { return role() in ['manager', 'entry', 'prod', 'exec']; }
+    function canOrder() { return role() in ['manager', 'entry']; }
+
+    match /orders/{id} {
+      allow read: if member();
+      allow create: if canOrder();
+      allow update: if canOrder()
+        || (role() == 'prod' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prep', 'ships', 'why', 'note', 'log', 'up', 'ub', 'stt', 'open']));
+      allow delete: if role() == 'manager';
+    }
+    match /config/{doc} {
+      allow read: if member();
+      allow write: if canOrder();
+    }
+    match /access/roles {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.token.email == 'zhewarkamaran12@gmail.com' && request.auth.token.email_verified == true
+        && request.resource.data.owner == request.auth.uid;
+      allow update: if isOwner() && request.resource.data.owner == resource.data.owner;
+      allow delete: if false;
+    }
+    match /profiles/{uid} {
+      allow read: if member() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+    match /activity/{uid} {
+      allow read: if member();
+      allow write: if signedIn() && request.auth.uid == uid && member();
+      match /d/{day} {
+        allow read: if member();
+        allow write: if signedIn() && request.auth.uid == uid && member();
+      }
+    }
+  }
+}

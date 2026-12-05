@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">ئۆردەری کەژ</string>
+    <string name="launchUrl">https://__HOST____PATH__index.html</string>
+    <string name="hostName">__HOST__</string>
+    <string name="assetStatements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://__HOST__\"}}]</string>
+</resources>

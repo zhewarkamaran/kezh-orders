@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">ئۆردەری کەژ</string>
+    <string name="launchUrl">https://zhewarkamaran.github.io/kezh-orders/index.html</string>
+    <string name="hostName">zhewarkamaran.github.io</string>
+    <string name="assetStatements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://zhewarkamaran.github.io\"}}]</string>
+</resources>

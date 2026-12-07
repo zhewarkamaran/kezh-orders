@@ -12,9 +12,9 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file(System.getenv('KS_PATH') ?: 'karga-release.jks')
+            storeFile file(System.getenv('KS_PATH') ?: 'release.jks')
             storePassword System.getenv('KS_PASS')
-            keyAlias 'karga'
+            keyAlias 'kezh'
             keyPassword System.getenv('KS_PASS')
         }
     }

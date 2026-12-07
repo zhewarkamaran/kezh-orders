@@ -1,0 +1,36 @@
+name: Android APK (کەژ - کارگە)
+on:
+  push:
+    branches: [main]
+    paths: ['android-karga/**', '.github/workflows/android-karga.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      # The staff app (خۆماڵی کەژ - کارگە), a separate app from the orders app: its own package iq.kezh.karga.
+      # Built unsigned; it is signed afterwards with the factory's own key, so no secret is stored on GitHub.
+      - name: Build APK
+        working-directory: android-karga
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Name the file
+        run: cp android-karga/app/build/outputs/apk/release/app-release-unsigned.apk kezh-karga-unsigned.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: karga-v${{ github.run_number }}
+          name: کەژ - کارگە · Android build ${{ github.run_number }}
+          body: Unsigned build of the Kezh staff app (خۆماڵی کەژ - کارگە). The signed copy is published at https://zhewarkamaran.github.io/kezh-karga/kezh-karga.apk
+          files: kezh-karga-unsigned.apk
+          make_latest: false

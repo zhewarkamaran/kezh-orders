@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+def vc = (System.getenv('VERSION_CODE') ?: '1') as int
+android {
+    namespace 'iq.kezh.karga'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'iq.kezh.karga'
+        minSdk 21
+        targetSdk 34
+        versionCode vc
+        versionName "1.0.${vc}"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KS_PATH') ?: 'karga-release.jks')
+            storePassword System.getenv('KS_PASS')
+            keyAlias 'karga'
+            keyPassword System.getenv('KS_PASS')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // signed in the build only when a key is supplied; otherwise the unsigned APK is signed afterwards with the same key
+            if (System.getenv('KS_PASS')) { signingConfig signingConfigs.release }
+        }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

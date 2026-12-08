@@ -137,7 +137,7 @@ function targets_(ctx, it) {
   else if (to === 'emp') add(uidOfEmp(it.emp));
   else if (to === 'sup') {
     const a = asg_(emp_(ctx, it.emp), today_());
-    if (a && a.sup) add(uidOfEmp(a.sup)); else add(ctx.owner);
+    if (a && a.sup && a.sup !== 'exec') add(uidOfEmp(a.sup)); else add(ctx.owner);   // someone under بینەر: the factory manager follows his attendance and requests
     const now = Date.now();   // a deputy covering the supervisor right now
     ctx.users.filter(u => (u.dteam || []).indexOf(it.emp) >= 0 && u.df && u.dt && new Date(u.df).getTime() <= now && now < new Date(u.dt).getTime()).forEach(u => add(u._id));
   }
@@ -210,8 +210,12 @@ function evalReminder_(env, d) {
     if (done[a.emp]) return;
     const e = emps[a.emp] = emps[a.emp] || get_(P + '/emp/' + a.emp), g = asg_(e, d);
     if (!g) return;
-    const sup = g.sup ? users.filter(u => u.emp === g.sup && u.role === 'sup')[0] : null;
-    const key = sup ? 'uid:' + sup._id : 'own';
+    if (d === today_()) {   // today: only once the shift is within 30 minutes of its end (an evening shift is reminded the next morning)
+      const sh = (set.shifts || []).filter(x => x.id === g.sh)[0];
+      if (sh) { let end = toMin_(sh.e); if (end <= toMin_(sh.s)) end += 1440; if (end - 30 > toMin_(Utilities.formatDate(new Date(), TZ, 'HH:mm'))) return; }
+    }
+    const sup = g.sup && g.sup !== 'exec' ? users.filter(u => u.emp === g.sup && u.role === 'sup')[0] : null;
+    const key = g.sup === 'exec' ? (users.some(u => u.role === 'exec') ? 'exec' : 'own') : sup ? 'uid:' + sup._id : 'own';   // بینەر evaluates the people under him
     (missing[key] = missing[key] || []).push((e && e.n) || a.emp);
   });
   const when = d === today_() ? 'ئەمڕۆ' : fmtDay_(d) + ' (تا نیوەڕۆی ئەمڕۆ دەکرێت)';

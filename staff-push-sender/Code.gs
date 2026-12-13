@@ -180,6 +180,8 @@ function timed_(env) {
   if (mm < '10') once('h:' + d + ':' + hm.slice(0, 2), () => counts_(env));
   if (hm >= '16:30' && hm < '16:40') once('ev1:' + d, () => evalReminder_(env, d));
   if (hm >= '10:00' && hm < '10:10') once('ev2:' + d, () => evalReminder_(env, addDays_(d, -1)));
+  if (hm >= '10:00' && hm < '10:10') once('sr2:' + d, () => srepNext_(env, addDays_(d, -1)));
+  srepNow_(env, d, hm);
   if ((dw === 3 || dw === 4) && hm >= '10:00' && hm < '10:10') once('wk:' + d, () => weekly_(env, d));
   if (hm >= '09:00' && hm < '09:10') once('ct:' + d, () => contracts_(env, d));
   if (mm >= '40' && mm < '50') once('fo:' + d + ':' + hm.slice(0, 2), () => forgot_(env, d, hm));
@@ -209,7 +211,7 @@ function evalReminder_(env, d) {
   att.forEach(a => {
     if (done[a.emp]) return;
     const e = emps[a.emp] = emps[a.emp] || get_(P + '/emp/' + a.emp), g = asg_(e, d);
-    if (!g) return;
+    if (!g || srepTaker_(g, d)) return;   // a salesperson's daily report is his evaluation (srepNext_)
     if (d === today_()) {   // today: only once the shift is within 30 minutes of its end (an evening shift is reminded the next morning)
       const sh = (set.shifts || []).filter(x => x.id === g.sh)[0];
       if (sh) { let end = toMin_(sh.e); if (end <= toMin_(sh.s)) end += 1440; if (end - 30 > toMin_(Utilities.formatDate(new Date(), TZ, 'HH:mm'))) return; }
@@ -223,6 +225,43 @@ function evalReminder_(env, d) {
     const L = missing[k];
     notify_(env, k, '', 'هەڵسەنگاندنی ' + when + ' ماوە: ' + L.slice(0, 6).join('، ') + (L.length > 6 ? ' …' : ''), 'هەڵسەنگاندنی ڕۆژانە', '#s-eval');
   }
+}
+/* ---------- the salesperson's daily report: the salesperson before the shift ends, the reader the next morning ---------- */
+const SREP_POS = 'seller', SREP_FROM = '2026-12-13';
+function srepTaker_(g, d) { return !!g && g.p === SREP_POS && d >= SREP_FROM; }
+function sellers_(P) { const dir = (get_(P + '/meta/dir') || {}).e || {}; return Object.keys(dir).filter(id => dir[id] && dir[id].p === SREP_POS); }
+function srepNow_(env, d, hm) {   // every tick: «fill in today's report» from 30 minutes before the shift ends, once
+  if (d < SREP_FROM) return;
+  const P = 'hr/' + env, props = PropertiesService.getScriptProperties(), nowMin = toMin_(hm);
+  const ids = sellers_(P).filter(id => !props.getProperty(env + ':sr1:' + d + ':' + id)); if (!ids.length) return;
+  const set = get_(P + '/meta/settings') || {}, shifts = set.shifts || [{id: 'day', s: '08:00', e: '17:00'}];
+  ids.forEach(id => {
+    const k = env + ':sr1:' + d + ':' + id, e = get_(P + '/emp/' + id), g = asg_(e, d);
+    if (!srepTaker_(g, d)) return;
+    const sh = shifts.filter(s => s.id === (g.sh || 'day'))[0] || shifts[0];
+    let end = toMin_(sh.e); if (end <= toMin_(sh.s)) end += 1440;
+    if (nowMin < end - 30) return;
+    const a = get_(P + '/att/' + id + '_' + d);
+    if (!a || !a.ci || get_(P + '/srep/' + id + '_' + d)) { props.setProperty(k, '1'); return; }
+    notify_(env, 'emp', id, 'پێش ڕۆیشتن ڕاپۆرتی ڕۆژانەی فرۆشتن پڕ بکەرەوە و بینێرە.', 'ڕاپۆرتی فرۆشتن', '#s-home');
+    props.setProperty(k, '1');
+  });
+}
+function srepNext_(env, y) {   // 10:00: yesterday's report — to the salesperson if missing, to the one who reads it until it is seen
+  if (y < SREP_FROM) return;
+  const P = 'hr/' + env, ids = sellers_(P); if (!ids.length) return;
+  const users = query_(P, 'users', [['on', 'EQUAL', true]], 300);
+  ids.forEach(id => {
+    const e = get_(P + '/emp/' + id), g = asg_(e, y); if (!srepTaker_(g, y)) return;
+    const a = get_(P + '/att/' + id + '_' + y); if (!a || !a.ci) return;
+    const r = get_(P + '/srep/' + id + '_' + y), n = (e && e.n) || id, sup = g.sup || '';
+    const su = sup && sup !== 'exec' ? users.filter(u => u.emp === sup && u.role === 'sup')[0] : null;
+    const key = sup === 'exec' ? (users.some(u => u.role === 'exec') ? 'exec' : 'own') : su ? 'uid:' + su._id : 'own';
+    if (!r) {
+      notify_(env, 'emp', id, 'ڕاپۆرتی فرۆشتنی دوێنێت نەناردووە؛ تا 12ی نیوەڕۆ دەتوانیت بینێریت.', 'ڕاپۆرتی فرۆشتن', '#s-home');
+      notify_(env, key, id, n + ' ڕاپۆرتی فرۆشتنی ' + fmtDay_(y) + 'ی نەناردووە (تا 12ی نیوەڕۆ دەتوانێت).', 'ڕاپۆرتی فرۆشتن', '#s-eval');
+    } else if (!r.rv) notify_(env, key, id, 'ڕاپۆرتی فرۆشتنی ' + n + ' بۆ ' + fmtDay_(y) + ' چاوەڕێی بینینتە.', 'ڕاپۆرتی فرۆشتن', '#s-eval');
+  });
 }
 function forgot_(env, d, hm) {
   const P = 'hr/' + env, set = get_(P + '/meta/settings') || {}, after = Number(set.forgotAfter || 120);

@@ -181,6 +181,7 @@ function timed_(env) {
   if (hm >= '16:30' && hm < '16:40') once('ev1:' + d, () => evalReminder_(env, d));
   if (hm >= '10:00' && hm < '10:10') once('ev2:' + d, () => evalReminder_(env, addDays_(d, -1)));
   if (hm >= '10:00' && hm < '10:10') once('sr2:' + d, () => srepNext_(env, addDays_(d, -1)));
+  if (hm >= '10:00' && hm < '10:10') once('kp:' + d, () => mkpiRem_(env, d));
   srepNow_(env, d, hm);
   if ((dw === 3 || dw === 4) && hm >= '10:00' && hm < '10:10') once('wk:' + d, () => weekly_(env, d));
   if (hm >= '09:00' && hm < '09:10') once('ct:' + d, () => contracts_(env, d));
@@ -261,6 +262,23 @@ function srepNext_(env, y) {   // 10:00: yesterday's report — to the salespers
       notify_(env, 'emp', id, 'ڕاپۆرتی فرۆشتنی دوێنێت نەناردووە؛ تا 12ی نیوەڕۆ دەتوانیت بینێریت.', 'ڕاپۆرتی فرۆشتن', '#s-home');
       notify_(env, key, id, n + ' ڕاپۆرتی فرۆشتنی ' + fmtDay_(y) + 'ی نەناردووە (تا 12ی نیوەڕۆ دەتوانێت).', 'ڕاپۆرتی فرۆشتن', '#s-eval');
     } else if (!r.rv) notify_(env, key, id, 'ڕاپۆرتی فرۆشتنی ' + n + ' بۆ ' + fmtDay_(y) + ' چاوەڕێی بینینتە.', 'ڕاپۆرتی فرۆشتن', '#s-eval');
+  });
+}
+/* ---------- the branch salesperson's monthly form: his supervisor (بینەر) is reminded on the month's last 3 days and until the 10th of the next ---------- */
+const MKPI_POS = 'bseller', MKPI_FROM = '2026-12';
+function mkpiRem_(env, d) {
+  const dom = Number(d.slice(8)), m0 = d.slice(0, 7), last = new Date(Date.UTC(Number(m0.slice(0, 4)), Number(m0.slice(5, 7)), 0)).getUTCDate();
+  const m = dom <= 10 ? addMonths_(m0 + '-01', -1).slice(0, 7) : last - dom < 3 ? m0 : null;
+  if (!m || m < MKPI_FROM) return;
+  const P = 'hr/' + env, dir = (get_(P + '/meta/dir') || {}).e || {};
+  const ids = Object.keys(dir).filter(id => dir[id] && dir[id].p === MKPI_POS); if (!ids.length) return;
+  const users = query_(P, 'users', [['on', 'EQUAL', true]], 300);
+  ids.forEach(id => {
+    const k = get_(P + '/mkpi/' + id + '_' + m); if (k && k.st === 'done') return;
+    const e = get_(P + '/emp/' + id), sup = (asg_(e, d) || {}).sup || '', n = (e && e.n) || id;
+    const su = sup && sup !== 'exec' ? users.filter(u => u.emp === sup && u.role === 'sup')[0] : null;
+    const key = sup === 'exec' ? (users.some(u => u.role === 'exec') ? 'exec' : 'own') : su ? 'uid:' + su._id : 'own';
+    notify_(env, key, id, 'فۆرمی هەڵسەنگاندنی مانگانەی ' + n + ' بۆ مانگی ' + Number(m.slice(5)) + '/' + m.slice(0, 4) + ' ماوە؛ تا 10ی مانگی دواتر پڕی بکەرەوە.', 'فۆرمی مانگانە', '#s-eval');
   });
 }
 function forgot_(env, d, hm) {
